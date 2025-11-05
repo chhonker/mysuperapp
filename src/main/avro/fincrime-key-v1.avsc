@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "FcKey",
+  "namespace": "io.sumit.mysuperapp.avro",
+  "fields": [
+    {
+      "name": "key",
+      "type": "string"
+    }
+  ]
+}

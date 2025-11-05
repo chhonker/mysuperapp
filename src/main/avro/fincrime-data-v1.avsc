@@ -1,0 +1,97 @@
+{
+  "type": "record",
+  "name": "Event",
+  "namespace": "io.sumit.mysuperapp.avro",
+  "fields": [
+    {
+      "name": "metadata",
+      "type": {
+        "type": "record",
+        "name": "Metadata",
+        "fields": [
+          { "name": "id", "type": "string" },
+          { "name": "createdAt", "type": { "type": "long", "logicalType": "timestamp-millis" } },
+          { "name": "createdAtStr", "type": "string" },
+          { "name": "correlationId", "type": "string" },
+          { "name": "source", "type": "string" },
+          { "name": "eventType", "type": "string" },
+          { "name": "eventCategory", "type": "string" },
+          { "name": "schemaVersion", "type": "string" },
+          { "name": "producer", "type": "string" },
+          { "name": "traceId", "type": "string" },
+          { "name": "priority", "type": ["null", "string"], "default": null }
+        ]
+      }
+    },
+    {
+      "name": "data",
+      "type": {
+        "type": "record",
+        "name": "Data",
+        "fields": [
+          {
+            "name": "customerProfile",
+            "type": {
+              "type": "record",
+              "name": "CustomerProfile",
+              "fields": [
+                { "name": "customerId", "type": "string" },
+                { "name": "firstName", "type": "string" },
+                { "name": "lastName", "type": "string" },
+                { "name": "dateOfBirth", "type": "string" },
+                { "name": "gender", "type": "string" },
+                { "name": "email", "type": "string" },
+                { "name": "phoneNumber", "type": "string" },
+                { "name": "address", "type": "string" },
+                { "name": "nationality", "type": "string" },
+                { "name": "kycStatus", "type": "string" },
+                { "name": "riskLevel", "type": "string" }
+              ]
+            }
+          },
+          {
+            "name": "fincrimeData",
+            "type": {
+              "type": "record",
+              "name": "FincrimeData",
+              "fields": [
+                { "name": "transactionId", "type": "string" },
+                { "name": "transactionAmount", "type": "double" },
+                { "name": "transactionCurrency", "type": "string" },
+                { "name": "transactionDate", "type": { "type": "long", "logicalType": "timestamp-millis" } },
+                { "name": "transactionDateStr", "type": "string" },
+                { "name": "transactionType", "type": "string" },
+                { "name": "suspicionScore", "type": "double" },
+                { "name": "alertGenerated", "type": "boolean" },
+                { "name": "watchlistHits", "type": { "type": "array", "items": "string" } },
+                { "name": "location", "type": "string" },
+                { "name": "channel", "type": "string" }
+              ]
+            }
+          },
+          {
+            "name": "caseData",
+            "type": {
+              "type": "record",
+              "name": "CaseData",
+              "fields": [
+                { "name": "caseId", "type": "string" },
+                { "name": "caseStatus", "type": "string" },
+                { "name": "caseType", "type": "string" },
+                { "name": "assignedTo", "type": "string" },
+                { "name": "openedAt", "type": { "type": "long", "logicalType": "timestamp-millis" } },
+                { "name": "openedAtStr", "type": "string" },
+                { "name": "lastUpdated", "type": { "type": "long", "logicalType": "timestamp-millis" } },
+                { "name": "lastUpdatedStr", "type": "string" },
+                { "name": "resolution", "type": ["null", "string"], "default": null },
+                { "name": "priorityLevel", "type": "string" },
+                { "name": "relatedTransactions", "type": { "type": "array", "items": "string" } },
+                { "name": "comments", "type": { "type": "array", "items": "string" } }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

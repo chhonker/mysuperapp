@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: mysuperapp
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: mysuperapp-group
+      auto-offset: reset=earliest
+      key-deserializer: io.confluent.kafka.serializers.KafkaAvroDeserializer
+      value-deserializer: io.confluent.kafka.serializers.KafkaAvroDeserializer
+    properties:
+      specific:
+        avro:
+          reader: true
+      schema:
+        registry:
+          url: http://localhost:8081
+      auto:
+        register:
+          schemas: false
+      use:
+        latest:
+          version: trues
+    producer:
+      key-serializer: io.confluent.kafka.serializers.KafkaAvroSerializer
+      value-serializer: io.confluent.kafka.serializers.KafkaAvroSerializer
+
+
+app:
+  kafka:
+    topic: fincrime.events.v1
