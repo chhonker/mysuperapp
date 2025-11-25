@@ -25,14 +25,22 @@ repositories {
 	mavenCentral()
 	maven { url = 'https://repo.spring.io/snapshot' }
 	maven { url = 'https://packages.confluent.io/maven/' }
+//    google()
 }
 
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-json'
 	implementation 'org.springframework.kafka:spring-kafka'
+    implementation('com.github.javafaker:javafaker:1.0.2') {
+        exclude group: 'org.yaml', module: 'snakeyaml'
+    }
 	implementation 'org.apache.avro:avro:1.11.3'
 	implementation 'io.confluent:kafka-avro-serializer:7.6.0'
+    implementation 'org.springframework.boot:spring-boot-starter-graphql'
+//	implementation 'org.yaml:snakeyaml:2.4' // Explicitly add snakeyaml
 	compileOnly 'org.projectlombok:lombok'
 //	developmentOnly 'org.springframework.boot:spring-boot-devtools'
 //	developmentOnly 'org.springframework.boot:spring-boot-docker-compose'
@@ -40,11 +48,16 @@ dependencies {
 	annotationProcessor 'org.projectlombok:lombok'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testImplementation 'org.springframework.kafka:spring-kafka-test'
+    testImplementation 'org.springframework.graphql:spring-graphql-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+tasks.named('bootRun') {
+	systemProperty 'user.timezone', 'UTC'
 }
 
 // avro {
@@ -70,14 +83,14 @@ tasks.named('compileJava') {
 	dependsOn tasks.named('generateAvroJava')
 }
 
-task startDocker(type: Exec) {
-    group = "Docker"
-    description = "Starts the docker-compose environment in detached mode"
-    commandLine 'docker-compose', '-f', 'src/main/resources/compose/docker-compose.yaml', 'up', '-d'
+tasks.register('startDocker', Exec) {
+	group = "test environment"
+	description = "Starts the docker-compose environment in detached mode"
+	commandLine 'docker-compose', '-f', 'src/main/resources/compose/docker-compose.yaml', 'up', '-d'
 }
 
-task stopDocker(type: Exec) {
-    group = "Docker"
-    description = "Stops the docker-compose environment"
-    commandLine 'docker-compose', '-f', 'src/main/resources/compose/docker-compose.yaml', 'down'
+tasks.register('stopDocker', Exec) {
+	group = "test environment"
+	description = "Stops the docker-compose environment"
+	commandLine 'docker-compose', '-f', 'src/main/resources/compose/docker-compose.yaml', 'down'
 }
