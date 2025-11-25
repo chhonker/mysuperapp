@@ -1,0 +1,17 @@
+type Case {
+    id: ID!
+    caseId: String!
+    caseStatus: String!
+    caseType: String!
+    assignedTo: String
+    openedAt: String
+    lastUpdated: String
+    resolution: String
+    priorityLevel: String
+    relatedTransactions: String
+    comments: String
+}
+
+type Query {
+    caseById(id: ID!): Case
+}

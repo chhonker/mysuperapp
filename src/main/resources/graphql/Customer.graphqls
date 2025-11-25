@@ -1,0 +1,18 @@
+type Customer {
+    id: ID!
+    customerId: String!
+    firstName: String!
+    lastName: String!
+    dateOfBirth: String
+    gender: String
+    email: String
+    phoneNumber: String
+    address: String
+    nationality: String
+    kycStatus: String
+    riskLevel: String
+}
+
+extend type Query {
+    customerById(id: ID!): Customer
+}
