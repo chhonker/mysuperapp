@@ -20,10 +20,15 @@ public class EventPersistenceService {
 
     private final EventRepository eventRepository;
     private final ObjectMapper objectMapper;
+    private final AuditService auditService;
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public EventEntity saveEvent(Event event, String fcKey, String changeCategory, String changeType) {
+        String eventId = event.getMetadata().getId().toString();
         try {
+            // Save audit log (requires_new transaction)
+            auditService.saveAuditLog(eventId, event.toString(), AuditStatus.RECEIVED);
+
             // Convert Avro objects to entities
             MetadataEntity metadataEntity = convertMetadata(event.getMetadata());
             CustomerProfileEntity customerProfileEntity = convertCustomerProfile(event.getData().getCustomerProfile());
@@ -44,7 +49,7 @@ public class EventPersistenceService {
 
             // Create Event entity
             EventEntity eventEntity = EventEntity.builder()
-                    .eventId(event.getMetadata().getId().toString())
+                    .eventId(eventId)
                     .createdAt(metadataEntity.getCreatedAt())
                     .changeCategory(changeCategory)
                     .changeType(changeType)
@@ -60,9 +65,15 @@ public class EventPersistenceService {
             // Save event (cascade will save all related entities)
             EventEntity savedEvent = eventRepository.save(eventEntity);
             log.info("Saved event with id: {} and eventId: {}", savedEvent.getId(), savedEvent.getEventId());
+            
+            // Update audit log status to PROCESSED
+            auditService.updateAuditLog(eventId, AuditStatus.PROCESSED, null);
+            
             return savedEvent;
         } catch (Exception e) {
             log.error("Error saving event: {}", e.getMessage(), e);
+            // Update audit log status to FAILED
+            auditService.updateAuditLog(eventId, AuditStatus.FAILED, e.getMessage());
             throw new RuntimeException("Failed to save event", e);
         }
     }
@@ -161,4 +172,3 @@ public class EventPersistenceService {
                 .build();
     }
 }
-

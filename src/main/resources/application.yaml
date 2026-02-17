@@ -3,7 +3,7 @@ spring:
     name: mysuperapp
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/mydatabase?TimeZone=UTC
+    url: jdbc:postgresql://localhost:5432/mydatabase?TimeZone=Asia/Kolkata
     username: myuser
     password: secret
     driver-class-name: org.postgresql.Driver
