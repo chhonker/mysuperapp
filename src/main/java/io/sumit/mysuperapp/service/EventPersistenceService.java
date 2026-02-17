@@ -2,10 +2,12 @@ package io.sumit.mysuperapp.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.sumit.mysuperapp.avro.*;
 import io.sumit.mysuperapp.entity.*;
 import io.sumit.mysuperapp.repository.EventRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,68 +16,109 @@ import java.time.Instant;
 import java.util.List;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class EventPersistenceService {
 
     private final EventRepository eventRepository;
     private final ObjectMapper objectMapper;
     private final AuditService auditService;
+    private final RetryService retryService;
+    private final MeterRegistry meterRegistry;
+
+    private final Counter eventReceivedCounter;
+    private final Counter eventProcessedCounter;
+    private final Counter eventFailedCounter;
+    private final Timer eventProcessingTimer;
+
+    public EventPersistenceService(EventRepository eventRepository,
+                                   ObjectMapper objectMapper,
+                                   AuditService auditService,
+                                   RetryService retryService,
+                                   MeterRegistry meterRegistry) {
+        this.eventRepository = eventRepository;
+        this.objectMapper = objectMapper;
+        this.auditService = auditService;
+        this.retryService = retryService;
+        this.meterRegistry = meterRegistry;
+
+        this.eventReceivedCounter = Counter.builder("events.received")
+                .description("Total number of events received")
+                .register(meterRegistry);
+        this.eventProcessedCounter = Counter.builder("events.processed")
+                .description("Total number of events successfully processed")
+                .register(meterRegistry);
+        this.eventFailedCounter = Counter.builder("events.failed")
+                .description("Total number of events failed processing")
+                .register(meterRegistry);
+        this.eventProcessingTimer = Timer.builder("events.processing.time")
+                .description("Time taken to process an event")
+                .register(meterRegistry);
+    }
 
     @Transactional(rollbackFor = Exception.class)
     public EventEntity saveEvent(Event event, String fcKey, String changeCategory, String changeType) {
         String eventId = event.getMetadata().getId().toString();
-        try {
-            // Save audit log (requires_new transaction)
-            auditService.saveAuditLog(eventId, event.toString(), AuditStatus.RECEIVED);
+        eventReceivedCounter.increment();
+        
+        return eventProcessingTimer.record(() -> {
+            try {
+                // Save audit log (requires_new transaction)
+                auditService.saveAuditLog(eventId, event.toString(), AuditStatus.RECEIVED);
 
-            // Convert Avro objects to entities
-            MetadataEntity metadataEntity = convertMetadata(event.getMetadata());
-            CustomerProfileEntity customerProfileEntity = convertCustomerProfile(event.getData().getCustomerProfile());
-            FincrimeDataEntity fincrimeDataEntity = convertFincrimeData(event.getData().getFincrimeData());
-            CaseDataEntity caseDataEntity = convertCaseData(event.getData().getCaseData());
+                // Execute business logic with retry
+                EventEntity savedEvent = retryService.executeWithRetry(() -> {
+                    // Convert Avro objects to entities
+                    MetadataEntity metadataEntity = convertMetadata(event.getMetadata());
+                    CustomerProfileEntity customerProfileEntity = convertCustomerProfile(event.getData().getCustomerProfile());
+                    FincrimeDataEntity fincrimeDataEntity = convertFincrimeData(event.getData().getFincrimeData());
+                    CaseDataEntity caseDataEntity = convertCaseData(event.getData().getCaseData());
 
-            // Create Data entity
-            DataEntity dataEntity = DataEntity.builder()
-                    .customerProfile(customerProfileEntity)
-                    .fincrimeData(fincrimeDataEntity)
-                    .caseData(caseDataEntity)
-                    .build();
+                    // Create Data entity
+                    DataEntity dataEntity = DataEntity.builder()
+                            .customerProfile(customerProfileEntity)
+                            .fincrimeData(fincrimeDataEntity)
+                            .caseData(caseDataEntity)
+                            .build();
 
-            // Set bidirectional relationships
-            customerProfileEntity.setData(dataEntity);
-            fincrimeDataEntity.setData(dataEntity);
-            caseDataEntity.setData(dataEntity);
+                    // Set bidirectional relationships
+                    customerProfileEntity.setData(dataEntity);
+                    fincrimeDataEntity.setData(dataEntity);
+                    caseDataEntity.setData(dataEntity);
 
-            // Create Event entity
-            EventEntity eventEntity = EventEntity.builder()
-                    .eventId(eventId)
-                    .createdAt(metadataEntity.getCreatedAt())
-                    .changeCategory(changeCategory)
-                    .changeType(changeType)
-                    .fcKey(fcKey)
-                    .metadata(metadataEntity)
-                    .data(dataEntity)
-                    .build();
+                    // Create Event entity
+                    EventEntity eventEntity = EventEntity.builder()
+                            .eventId(eventId)
+                            .createdAt(metadataEntity.getCreatedAt())
+                            .changeCategory(changeCategory)
+                            .changeType(changeType)
+                            .fcKey(fcKey)
+                            .metadata(metadataEntity)
+                            .data(dataEntity)
+                            .build();
 
-            // Set bidirectional relationships
-            metadataEntity.setEvent(eventEntity);
-            dataEntity.setEvent(eventEntity);
+                    // Set bidirectional relationships
+                    metadataEntity.setEvent(eventEntity);
+                    dataEntity.setEvent(eventEntity);
 
-            // Save event (cascade will save all related entities)
-            EventEntity savedEvent = eventRepository.save(eventEntity);
-            log.info("Saved event with id: {} and eventId: {}", savedEvent.getId(), savedEvent.getEventId());
-            
-            // Update audit log status to PROCESSED
-            auditService.updateAuditLog(eventId, AuditStatus.PROCESSED, null);
-            
-            return savedEvent;
-        } catch (Exception e) {
-            log.error("Error saving event: {}", e.getMessage(), e);
-            // Update audit log status to FAILED
-            auditService.updateAuditLog(eventId, AuditStatus.FAILED, e.getMessage());
-            throw new RuntimeException("Failed to save event", e);
-        }
+                    // Save event (cascade will save all related entities)
+                    EventEntity saved = eventRepository.save(eventEntity);
+                    log.info("Saved event with id: {} and eventId: {}", saved.getId(), saved.getEventId());
+                    return saved;
+                });
+                
+                // Update audit log status to PROCESSED
+                auditService.updateAuditLog(eventId, AuditStatus.PROCESSED, null);
+                eventProcessedCounter.increment();
+                
+                return savedEvent;
+            } catch (Exception e) {
+                log.error("Error saving event: {}", e.getMessage(), e);
+                // Update audit log status to FAILED
+                auditService.updateAuditLog(eventId, AuditStatus.FAILED, e);
+                eventFailedCounter.increment();
+                throw new RuntimeException("Failed to save event", e);
+            }
+        });
     }
 
     private MetadataEntity convertMetadata(Metadata metadata) {

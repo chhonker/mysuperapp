@@ -34,4 +34,15 @@ public class AuditEntity {
 
     @Enumerated(EnumType.STRING)
     private AuditStatus status;
+
+    @Column(columnDefinition = "TEXT")
+    private String errorMessage;
+
+    @Column(columnDefinition = "TEXT")
+    private String stackTrace;
+
+    private String errorType;
+
+    @Builder.Default
+    private int retryAttempts = 0;
 }
